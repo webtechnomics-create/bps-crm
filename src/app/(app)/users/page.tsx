@@ -23,6 +23,7 @@ const ACTION_LABEL: Record<Action, string> = {
   "spend:manage": "Enter ad spend",
   "settings:manage": "Settings & integrations",
   "audit:view": "Audit log",
+  "lead:approve": "Approve / sign admissions",
 };
 
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
@@ -33,8 +34,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     include: { _count: { select: { assignedLeads: { where: { deletedAt: null, status: { notIn: ["ADMISSION_CONFIRMED", "LOST"] } } } } } },
   });
   const editing = users.find((u) => u.id === sp.edit);
-  const allowedRoles: Role[] = can(me.role, "user:manage_admins") ? ["SUPER_ADMIN", "ADMIN", "COUNSELOR", "VIEWER"] : ["COUNSELOR", "VIEWER"];
-  const roles: Role[] = ["SUPER_ADMIN", "ADMIN", "COUNSELOR", "VIEWER"];
+  const allowedRoles: Role[] = can(me.role, "user:manage_admins") ? ["SUPER_ADMIN", "PRINCIPAL", "ADMIN", "COUNSELOR", "VIEWER"] : ["COUNSELOR", "VIEWER"];
+  const roles: Role[] = ["SUPER_ADMIN", "PRINCIPAL", "ADMIN", "COUNSELOR", "VIEWER"];
 
   return (
     <div>
@@ -127,7 +128,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
             ))}
           </tbody>
         </table>
-        <p className="px-4 py-3 text-xs text-slate-500">Counselors only see the leads assigned to them. Viewers can see everything but cannot change anything.</p>
+        <p className="px-4 py-3 text-xs text-slate-500">Counselors only see the leads assigned to them. The Principal sees everything, can add notes and signs off every confirmed admission. Viewers can see everything but cannot change anything.</p>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 /**
  * One-time database setup for hosts without the Prisma CLI (e.g. cPanel Node.js App).
- *  - Creates all tables (runs prisma/migrations/* SQL) if they don't exist yet
+ *  - Creates / updates all tables (runs new prisma/migrations/* SQL, remembers what ran)
  *  - Creates the first Super Admin (SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD, or defaults)
  *  - SEED_DEMO=1 adds a few demo users (no demo leads)
  * Safe to run more than once.
@@ -23,21 +23,35 @@ const prisma = new PrismaClient();
 
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
-  const exists = await prisma.$queryRawUnsafe(`SELECT to_regclass('public."User"')::text AS t`);
-  if (!exists[0].t) {
-    const dir = path.join(__dirname, "migrations");
-    for (const m of fs.readdirSync(dir).filter((d) => fs.existsSync(path.join(dir, d, "migration.sql"))).sort()) {
-      const sql = fs.readFileSync(path.join(dir, m, "migration.sql"), "utf8");
-      const statements = sql
-        .split(/;\s*(?:\r?\n|$)/)
-        .map((s) => s.replace(/^\s*--.*$/gm, "").trim())
-        .filter(Boolean);
-      for (const s of statements) await prisma.$executeRawUnsafe(s);
-      console.log(`Applied migration ${m} (${statements.length} statements)`);
-    }
-  } else {
-    console.log("Tables already exist, skipping migrations.");
+  // Track which migration folders have run, so later updates only apply new ones.
+  await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "_crm_migrations" (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  const done = new Set((await prisma.$queryRawUnsafe(`SELECT name FROM "_crm_migrations"`)).map((r) => r.name));
+  const prismaDone = await prisma.$queryRawUnsafe(`SELECT to_regclass('public."_prisma_migrations"')::text AS t`);
+  if (prismaDone[0].t) {
+    for (const r of await prisma.$queryRawUnsafe(`SELECT migration_name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL`)) done.add(r.migration_name);
   }
+  const hasUser = (await prisma.$queryRawUnsafe(`SELECT to_regclass('public."User"')::text AS t`))[0].t;
+  const dir = path.join(__dirname, "migrations");
+  const all = fs.readdirSync(dir).filter((d) => fs.existsSync(path.join(dir, d, "migration.sql"))).sort();
+  // Installs made before tracking existed already have the first migration's tables.
+  if (hasUser && done.size === 0 && all[0]) {
+    await prisma.$executeRawUnsafe(`INSERT INTO "_crm_migrations"(name) VALUES ($1) ON CONFLICT DO NOTHING`, all[0]);
+    done.add(all[0]);
+  }
+  let applied = 0;
+  for (const m of all) {
+    if (done.has(m)) continue;
+    const sql = fs.readFileSync(path.join(dir, m, "migration.sql"), "utf8");
+    const statements = sql
+      .split(/;\s*(?:\r?\n|$)/)
+      .map((s) => s.replace(/^\s*--.*$/gm, "").trim())
+      .filter(Boolean);
+    for (const st of statements) await prisma.$executeRawUnsafe(st);
+    await prisma.$executeRawUnsafe(`INSERT INTO "_crm_migrations"(name) VALUES ($1) ON CONFLICT DO NOTHING`, m);
+    console.log(`Applied migration ${m} (${statements.length} statements)`);
+    applied++;
+  }
+  if (!applied) console.log("Database is up to date.");
 
   const email = (process.env.SUPERADMIN_EMAIL || "superadmin@bps.local").toLowerCase();
   const password = process.env.SUPERADMIN_PASSWORD || "ChangeMe@123";
@@ -48,7 +62,7 @@ async function main() {
 
   if (process.env.SEED_DEMO === "1") {
     const pw = await bcrypt.hash("Demo@1234", 10);
-    for (const [name, mail, role] of [["Admission Head", "admin@bps.local", "ADMIN"], ["Neha Sharma", "neha@bps.local", "COUNSELOR"], ["Rakesh Jain", "rakesh@bps.local", "COUNSELOR"]]) {
+    for (const [name, mail, role] of [["Principal", "principal@bps.local", "PRINCIPAL"], ["Admission Head", "admin@bps.local", "ADMIN"], ["Neha Sharma", "neha@bps.local", "COUNSELOR"], ["Rakesh Jain", "rakesh@bps.local", "COUNSELOR"]]) {
       await prisma.user.upsert({ where: { email: mail }, update: {}, create: { name, email: mail, role, passwordHash: pw, autoAssign: role === "COUNSELOR" } });
     }
     console.log("Demo users ready (password Demo@1234).");

@@ -1,10 +1,12 @@
 import { headers } from "next/headers";
+import QRCode from "qrcode";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { getSetting } from "@/lib/settings";
 import { PageHeader } from "@/components/ui";
 import { fmtDateTime } from "@/lib/utils";
 import { SettingsForm } from "./settings-form";
+import { GeneralForm, MetaSyncNow } from "./general-form";
 
 function Status({ ok }: { ok: boolean }) {
   return ok ? <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-medium text-emerald-700">Configured</span> : <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-700">Not set</span>;
@@ -18,13 +20,17 @@ export default async function SettingsPage() {
   await requirePermission("settings:manage");
   const h = await headers();
   const base = process.env.APP_URL || `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
-  const [assignment, capi, errors, events] = await Promise.all([
+  const [assignment, capi, general, metaSync, errors, events] = await Promise.all([
     getSetting("assignment"),
     getSetting("capi"),
+    getSetting("general"),
+    getSetting("metaSync"),
     prisma.auditLog.findMany({ where: { action: "webhook.error" }, orderBy: { createdAt: "desc" }, take: 5 }),
     prisma.conversionEvent.groupBy({ by: ["status"], _count: true }),
   ]);
   const env = process.env;
+  const enquiryUrl = `${base}/enquiry?src=qr`;
+  const qrSvg = await QRCode.toString(enquiryUrl, { type: "svg", margin: 1, width: 220, color: { dark: "#142a5c", light: "#ffffff" } });
   const snippet = `<form id="bps-enquiry">
   <input name="parentName" placeholder="Parent name" required>
   <input name="phone" placeholder="Mobile number" required>
@@ -59,6 +65,54 @@ export default async function SettingsPage() {
   return (
     <div className="max-w-4xl space-y-5">
       <PageHeader title="Settings & Integrations" subtitle="Secrets (tokens, keys) are kept in the server's .env file, never in the database." />
+
+      <div className="card grid gap-5 p-5 md:grid-cols-[1fr_auto]">
+        <div>
+          <h2 className="font-semibold">Admission enquiry link & QR code</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Share this link on WhatsApp, Instagram bio or SMS, and print the QR code at the school gate, reception or on pamphlets. Every form fill comes straight into Leads.
+          </p>
+          <Code>{enquiryUrl}</Code>
+          <p className="mt-2 text-xs text-slate-500">
+            Tip: change <code>?src=qr</code> to <code>?src=pamphlet</code>, <code>?src=instagram-bio</code> etc. so Reports show where each enquiry came from.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <a className="btn-secondary" href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg)}`} download="admission-enquiry-qr.svg">
+              Download QR
+            </a>
+            <a className="btn-secondary" href="/enquiry" target="_blank">
+              Open form
+            </a>
+          </div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 p-3" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+      </div>
+
+      <div className="card p-5">
+        <h2 className="mb-3 font-semibold">School, Principal sign-off & WhatsApp</h2>
+        <GeneralForm schoolName={general.schoolName} requireApproval={general.requireApproval} templates={general.whatsappTemplates} />
+      </div>
+
+      <div className="card p-5">
+        <div className="flex items-center justify-between">
+          <h2 className="font-semibold">Daily Facebook / Instagram lead sync</h2>
+          <Status ok={!!(env.META_PAGE_ID && env.META_PAGE_ACCESS_TOKEN)} />
+        </div>
+        <p className="mt-1 text-sm text-slate-600">
+          New leads arrive instantly through the webhook (below). This sync is a safety net: it reads every lead form on the Page and adds anything missing.
+          Needs <code>META_PAGE_ID</code> and <code>META_PAGE_ACCESS_TOKEN</code>.
+        </p>
+        <div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm">
+          <b>Last sync:</b> {metaSync.lastSyncAt ? `${fmtDateTime(metaSync.lastSyncAt)} · ${metaSync.lastResult}` : "never"}
+        </div>
+        <div className="mt-3">
+          <MetaSyncNow />
+        </div>
+        <p className="mt-3 text-sm text-slate-600">
+          <b>Run it automatically every hour:</b> cPanel → Cron Jobs → Common settings “Once Per Hour” → Command:
+        </p>
+        <Code>{`curl -s "${base}/api/cron/meta-sync?key=${env.CRON_SECRET ? "YOUR_CRON_SECRET" : "SET_CRON_SECRET_IN_ENV_FIRST"}" > /dev/null`}</Code>
+      </div>
 
       <div className="card p-5">
         <h2 className="mb-3 font-semibold">Lead assignment & Meta feedback</h2>

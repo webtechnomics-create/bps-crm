@@ -1,6 +1,7 @@
-import type { LeadSource, LeadStatus, Prisma } from "@prisma/client";
+import type { LeadSource, LeadStatus, Prisma, Priority, Role } from "@prisma/client";
 import { prisma } from "./db";
 import { getSetting, setSetting } from "./settings";
+import { can } from "./permissions";
 import { normalizePhone } from "./utils";
 import { currentSession, SOURCE_LABEL, STATUS_LABEL } from "./constants";
 import { sendMetaConversion } from "./meta";
@@ -33,6 +34,16 @@ export type LeadInput = {
   assignedToId?: string | null;
   createdById?: string | null;
   createdAt?: Date;
+  // Used when importing old records
+  status?: LeadStatus;
+  lostReason?: string | null;
+  priority?: Priority | null;
+  callAttempts?: number;
+  lastContactedAt?: Date | null;
+  firstContactedAt?: Date | null;
+  nextFollowUpAt?: Date | null;
+  convertedAt?: Date | null;
+  visitAt?: Date | null;
 };
 
 /** Picks the next counselor in round-robin order (only active counselors with auto-assign on). */
@@ -117,12 +128,22 @@ export async function ingestLead(input: LeadInput, opts: { autoAssign?: boolean 
 }
 
 /** Changes status, writes history, and reports the stage to Meta (Conversions API for CRM). */
-export async function changeLeadStatus(leadId: string, to: LeadStatus, userId: string | null, extra?: { lostReason?: string }) {
+export async function changeLeadStatus(leadId: string, to: LeadStatus, userId: string | null, extra?: { lostReason?: string; role?: Role }) {
   const lead = await prisma.lead.findUniqueOrThrow({ where: { id: leadId } });
   if (lead.status === to && !extra?.lostReason) return lead;
+  // Admission sign-off: staff confirmations wait for the Principal; Principal / Super Admin confirmations are signed at once.
+  const general = await getSetting("general");
+  let approval: Prisma.LeadUpdateInput = {};
+  if (to === "ADMISSION_CONFIRMED") {
+    if (extra?.role && can(extra.role, "lead:approve")) approval = { approvalStatus: "APPROVED", approvedById: userId, approvedAt: new Date(), approvalRequestedAt: new Date() };
+    else if (general.requireApproval) approval = { approvalStatus: "PENDING", approvalRequestedAt: new Date(), approvedById: null, approvedAt: null, approvalNote: null };
+  } else if (lead.status === "ADMISSION_CONFIRMED") {
+    approval = { approvalStatus: "NONE", approvedById: null, approvedAt: null, approvalRequestedAt: null };
+  }
   const updated = await prisma.lead.update({
     where: { id: leadId },
     data: {
+      ...approval,
       status: to,
       lostReason: to === "LOST" ? extra?.lostReason ?? lead.lostReason : null,
       convertedAt: to === "ADMISSION_CONFIRMED" ? new Date() : to === lead.status ? lead.convertedAt : null,
@@ -133,7 +154,9 @@ export async function changeLeadStatus(leadId: string, to: LeadStatus, userId: s
           fromStatus: lead.status,
           toStatus: to,
           content:
-            `${STATUS_LABEL[lead.status]} → ${STATUS_LABEL[to]}` + (to === "LOST" && extra?.lostReason ? ` (reason: ${extra.lostReason})` : ""),
+            `${STATUS_LABEL[lead.status]} → ${STATUS_LABEL[to]}` +
+            (to === "LOST" && extra?.lostReason ? ` (reason: ${extra.lostReason})` : "") +
+            (approval.approvalStatus === "PENDING" ? " · sent to Principal for approval" : approval.approvalStatus === "APPROVED" ? " · signed off" : ""),
         },
       },
     },

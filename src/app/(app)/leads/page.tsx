@@ -47,7 +47,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         )}
       </PageHeader>
 
-      <form className="card mb-4 grid grid-cols-2 gap-2 p-3 sm:grid-cols-4 lg:grid-cols-8">
+      <form className="card mb-4 grid grid-cols-2 gap-2 p-3 sm:grid-cols-4 lg:grid-cols-9">
         <input name="q" defaultValue={p.q} placeholder="Search name / phone / area…" className="input col-span-2" />
         <select name="status" defaultValue={p.status ?? ""} className="input">
           <option value="">All statuses</option>
@@ -85,6 +85,12 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         ) : (
           <span />
         )}
+        <select name="priority" defaultValue={p.priority ?? ""} className="input">
+          <option value="">Any priority</option>
+          <option value="HOT">🔥 Hot</option>
+          <option value="WARM">Warm</option>
+          <option value="COLD">Cold</option>
+        </select>
         <select name="due" defaultValue={p.due ?? ""} className="input">
           <option value="">Any follow-up</option>
           <option value="overdue">Follow-up overdue</option>
@@ -125,6 +131,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           nextFollowUpAt: l.nextFollowUpAt?.toISOString() ?? null,
           createdAt: l.createdAt.toISOString(),
           duplicateCount: l.duplicateCount,
+          priority: l.priority,
+          approval: l.status === "ADMISSION_CONFIRMED" ? l.approvalStatus : "NONE",
         }))}
         users={users}
         canAssign={can(u.role, "lead:assign")}

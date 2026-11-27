@@ -11,9 +11,23 @@ datasource db {
 
 enum Role {
   SUPER_ADMIN
+  PRINCIPAL
   ADMIN
   COUNSELOR
   VIEWER
+}
+
+enum Priority {
+  HOT
+  WARM
+  COLD
+}
+
+enum ApprovalStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum LeadSource {
@@ -46,6 +60,9 @@ enum ActivityType {
   ASSIGNMENT
   FOLLOW_UP
   SYSTEM
+  WHATSAPP
+  APPROVAL
+  VISIT
 }
 
 enum CallOutcome {
@@ -96,6 +113,17 @@ model Lead {
   source         LeadSource @default(OTHER)
   status         LeadStatus @default(NEW)
   lostReason     String?
+  priority       Priority?
+
+  // Campus visit
+  visitAt        DateTime?
+
+  // Principal sign-off on confirmed admissions
+  approvalStatus ApprovalStatus @default(NONE)
+  approvalNote   String?
+  approvalRequestedAt DateTime?
+  approvedById   String?
+  approvedAt     DateTime?
 
   // Marketing attribution
   campaignName   String?
@@ -138,6 +166,8 @@ model Lead {
   @@index([assignedToId])
   @@index([createdAt])
   @@index([deletedAt])
+  @@index([visitAt])
+  @@index([approvalStatus])
 }
 
 model Activity {

@@ -8,9 +8,14 @@ import { logout } from "@/app/actions/auth";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireUser();
   const scope = { deletedAt: null, ...leadScope(u) };
-  const [dueFollowUps, neverCalled] = await Promise.all([
+  const canApprove = can(u.role, "lead:approve");
+  const [dueFollowUps, neverCalled, pendingApprovals, visitsToday] = await Promise.all([
     prisma.followUp.count({ where: { done: false, dueAt: { lt: new Date() }, lead: scope, ...(can(u.role, "lead:view_all") ? {} : { userId: u.id }) } }),
     prisma.lead.count({ where: { ...scope, status: "NEW", callAttempts: 0 } }),
+    canApprove ? prisma.lead.count({ where: { deletedAt: null, status: "ADMISSION_CONFIRMED", approvalStatus: "PENDING" } }) : Promise.resolve(0),
+    prisma.lead.count({
+      where: { ...scope, visitAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)), lt: new Date(new Date().setHours(24, 0, 0, 0)) } },
+    }),
   ]);
 
   const groups: NavGroup[] = [
@@ -21,9 +26,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         { href: "/leads", label: "Leads", icon: "list", badge: neverCalled, badgeTone: "blue" },
         { href: "/board", label: "Pipeline", icon: "board" },
         { href: "/follow-ups", label: "Follow-ups", icon: "bell", badge: dueFollowUps, badgeTone: "red" },
+        { href: "/visits", label: "Campus Visits", icon: "calendar", badge: visitsToday, badgeTone: "amber" },
       ],
     },
   ];
+  if (canApprove)
+    groups.push({ title: "Principal", items: [{ href: "/approvals", label: "Approvals", icon: "check", badge: pendingApprovals, badgeTone: "red" }] });
   if (can(u.role, "reports:view")) groups.push({ title: "Insights", items: [{ href: "/reports", label: "Reports", icon: "chart" }] });
   const manage = [
     ...(can(u.role, "lead:import") ? [{ href: "/import", label: "Import Leads", icon: "upload" }] : []),

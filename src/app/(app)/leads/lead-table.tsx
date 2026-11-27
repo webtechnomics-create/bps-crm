@@ -22,7 +22,21 @@ type Row = {
   nextFollowUpAt: string | null;
   createdAt: string;
   duplicateCount: number;
+  priority: "HOT" | "WARM" | "COLD" | null;
+  approval: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
 };
+
+function Tags({ l }: { l: Row }) {
+  return (
+    <>
+      {l.priority === "HOT" && <span className="ml-1.5 rounded bg-rose-100 px-1 text-[10px] font-bold text-rose-700">HOT</span>}
+      {l.priority === "WARM" && <span className="ml-1.5 rounded bg-amber-100 px-1 text-[10px] font-bold text-amber-800">WARM</span>}
+      {l.priority === "COLD" && <span className="ml-1.5 rounded bg-sky-100 px-1 text-[10px] font-bold text-sky-700">COLD</span>}
+      {l.approval === "PENDING" && <span className="ml-1.5 rounded bg-brand-100 px-1 text-[10px] font-bold text-brand-700">AWAITING SIGN-OFF</span>}
+      {l.approval === "APPROVED" && <span className="ml-1.5 rounded bg-emerald-100 px-1 text-[10px] font-bold text-emerald-700">✓ SIGNED</span>}
+    </>
+  );
+}
 
 export function LeadTable({ leads, users, canAssign, canDelete }: { leads: Row[]; users: { id: string; name: string }[]; canAssign: boolean; canDelete: boolean }) {
   const [sel, setSel] = useState<string[]>([]);
@@ -82,9 +96,12 @@ export function LeadTable({ leads, users, canAssign, canDelete }: { leads: Row[]
               {bulk && <input type="checkbox" className="mt-1" checked={sel.includes(l.id)} onChange={() => setSel(sel.includes(l.id) ? sel.filter((x) => x !== l.id) : [...sel, l.id])} />}
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
-                  <Link href={`/leads/${l.id}`} className="font-medium text-brand-700">
-                    {l.parentName}
-                  </Link>
+                  <span>
+                    <Link href={`/leads/${l.id}`} className="font-medium text-brand-700">
+                      {l.parentName}
+                    </Link>
+                    <Tags l={l} />
+                  </span>
                   <StatusBadge status={l.status} />
                 </div>
                 <div className="mt-0.5 text-xs text-slate-500">{[l.classApplying, l.childName, l.area].filter(Boolean).join(" · ") || "—"}</div>
@@ -135,6 +152,7 @@ export function LeadTable({ leads, users, canAssign, canDelete }: { leads: Row[]
                       {l.parentName}
                     </Link>
                     {l.duplicateCount > 0 && <span className="ml-1.5 rounded bg-amber-100 px-1 text-[10px] font-semibold text-amber-800">×{l.duplicateCount + 1}</span>}
+                    <Tags l={l} />
                     <div className="text-xs text-slate-500">{[l.childName, l.area].filter(Boolean).join(" · ") || "—"}</div>
                   </td>
                   <td className="td whitespace-nowrap">

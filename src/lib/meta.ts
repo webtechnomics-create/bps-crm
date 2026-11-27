@@ -82,7 +82,7 @@ function matchClass(v: string) {
   return v;
 }
 
-export function metaLeadToInput(m: MetaLead): LeadInput {
+export function metaLeadToInput(m: MetaLead, formName?: string): LeadInput {
   const mapped = mapFormFields(m.field_data.map((f) => ({ name: f.name, value: f.values?.join(", ") ?? "" })));
   const { extra, ...rest } = mapped;
   return {
@@ -93,7 +93,7 @@ export function metaLeadToInput(m: MetaLead): LeadInput {
     campaignName: m.campaign_name ?? null,
     adsetName: m.adset_name ?? null,
     adName: m.ad_name ?? null,
-    formName: m.form_id ?? null,
+    formName: formName ?? m.form_id ?? null,
     externalId: `meta:${m.id}`,
     notes: extra.length ? extra.join("\n") : null,
     rawPayload: m as unknown as object,
@@ -149,4 +149,54 @@ export async function sendMetaConversion(lead: Lead, stage: LeadStatus) {
       data: { leadId: lead.id, platform: "META", eventName: stage, status: "FAILED", response: String(e).slice(0, 2000) },
     });
   }
+}
+
+async function graph<T>(pathAndQuery: string): Promise<T> {
+  const token = process.env.META_PAGE_ACCESS_TOKEN;
+  if (!token) throw new Error("META_PAGE_ACCESS_TOKEN is not set");
+  const url = pathAndQuery.startsWith("http") ? pathAndQuery : `https://graph.facebook.com/${ver()}/${pathAndQuery}${pathAndQuery.includes("?") ? "&" : "?"}access_token=${encodeURIComponent(token)}`;
+  const res = await fetch(url);
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error?.message ?? `Meta API error ${res.status}`);
+  return json as T;
+}
+
+/**
+ * Pulls leads straight from every lead form on the school's Page (safety net next to the webhook).
+ * Runs from the "Sync from Meta" button and from the daily cron URL. Leads already in the CRM are skipped.
+ */
+export async function syncMetaLeads(sinceDays = 3) {
+  const pageId = process.env.META_PAGE_ID;
+  if (!pageId) throw new Error("META_PAGE_ID is not set");
+  const { ingestLead } = await import("./leads");
+  const since = Math.floor(Date.now() / 1000) - sinceDays * 86400;
+  let forms: { id: string; name: string }[] = [];
+  let next: string | undefined = `${pageId}/leadgen_forms?fields=id,name,status&limit=100`;
+  while (next) {
+    const r: { data: { id: string; name: string }[]; paging?: { next?: string } } = await graph(next);
+    forms = forms.concat(r.data ?? []);
+    next = r.paging?.next;
+  }
+  let created = 0,
+    existing = 0;
+  const filtering = encodeURIComponent(JSON.stringify([{ field: "time_created", operator: "GREATER_THAN", value: since }]));
+  for (const f of forms) {
+    let url: string | undefined = `${f.id}/leads?fields=created_time,field_data,ad_id,ad_name,adset_name,campaign_name,form_id,platform&limit=100&filtering=${filtering}`;
+    while (url) {
+      const r: { data: MetaLead[]; paging?: { next?: string } } = await graph(url);
+      for (const m of r.data ?? []) {
+        const res = await ingestLead(metaLeadToInput(m, f.name));
+        if (res.duplicate) existing++;
+        else created++;
+      }
+      url = r.paging?.next;
+    }
+  }
+  const result = `${created} new, ${existing} already in CRM, ${forms.length} form(s) checked`;
+  await prisma.setting.upsert({
+    where: { key: "metaSync" },
+    create: { key: "metaSync", value: { lastSyncAt: new Date().toISOString(), lastResult: result } },
+    update: { value: { lastSyncAt: new Date().toISOString(), lastResult: result } },
+  });
+  return { created, existing, forms: forms.length, result };
 }

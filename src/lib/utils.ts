@@ -53,3 +53,10 @@ export function pct(n: number, d: number) {
 export function inr(n: number) {
   return "₹" + Math.round(n).toLocaleString("en-IN");
 }
+
+/** A <input type="datetime-local"> value ("2026-11-30T11:00") is India time; never let the server's own timezone shift it. */
+export function parseISTInput(v: string) {
+  const s = v.trim();
+  if (/[zZ]|[+-]\d{2}:?\d{2}$/.test(s)) return new Date(s);
+  return new Date(`${s.length === 16 ? s + ":00" : s}+05:30`);
+}

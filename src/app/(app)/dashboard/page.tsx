@@ -28,6 +28,9 @@ export default async function Dashboard() {
   prevMonthStart.setUTCMonth(prevMonthStart.getUTCMonth() - 1);
   const prevMonthSameDay = new Date(prevMonthStart.getTime() + (Date.now() - monthStart.getTime()));
 
+  const pendingApprovals = can(u.role, "lead:approve")
+    ? await prisma.lead.count({ where: { deletedAt: null, status: "ADMISSION_CONFIRMED", approvalStatus: "PENDING" } })
+    : 0;
   const [recent30, admitted30, week, prevWeek, newToday, uncontacted, overdue, admMonth, admPrevMonth, total, admissions, byStatus, dueList, latest] = await Promise.all([
     prisma.lead.findMany({ where: { ...scope, createdAt: { gte: d30 } }, select: { createdAt: true, source: true, status: true } }),
     prisma.lead.findMany({ where: { ...scope, convertedAt: { gte: d30 } }, select: { convertedAt: true } }),
@@ -121,7 +124,12 @@ export default async function Dashboard() {
               )}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {pendingApprovals > 0 && (
+              <Link href="/approvals" className="inline-flex items-center gap-1.5 rounded-xl bg-amber-300 px-4 py-2 text-sm font-semibold text-amber-950 shadow-sm hover:bg-amber-200">
+                <Icon name="check" className="h-4 w-4" /> {pendingApprovals} admission{pendingApprovals === 1 ? "" : "s"} to sign
+              </Link>
+            )}
             <Link href="/leads?due=uncontacted" className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-brand-700 shadow-sm hover:bg-brand-50">
               <Icon name="phone" className="h-4 w-4" /> Start calling
             </Link>

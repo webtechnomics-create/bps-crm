@@ -15,3 +15,16 @@ BPS Admissions CRM - cPanel install (short version)
    top of the Node.js App page, and:  node setup-db.js
 6. Restart the app. cPanel > SSL/TLS Status > Run AutoSSL for crm.yourschool.in
 7. Open https://crm.yourschool.in and log in with SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD.
+
+Optional, after it works
+------------------------
+8. Hourly Facebook/Instagram lead sync (safety net next to the webhook):
+   put META_PAGE_ID, META_PAGE_ACCESS_TOKEN and CRON_SECRET in .env, restart the app, then
+   cPanel > Cron Jobs > "Once Per Hour" > Command:
+     curl -s "https://crm.yourschool.in/api/cron/meta-sync?key=YOUR_CRON_SECRET" > /dev/null
+9. Enquiry link for parents / QR code for the gate: Settings & Integrations page.
+
+Updating to a newer ZIP later
+-----------------------------
+Upload + extract the new ZIP over the old folder (keep your .env), then run setup-db again
+(it only applies new database changes) and Restart the app.

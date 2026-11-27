@@ -15,7 +15,8 @@ export type Action =
   | "reports:view"
   | "spend:manage"
   | "settings:manage"
-  | "audit:view";
+  | "audit:view"
+  | "lead:approve"; // Principal sign-off on admissions
 
 const MATRIX: Record<Role, Action[]> = {
   SUPER_ADMIN: [
@@ -34,7 +35,9 @@ const MATRIX: Record<Role, Action[]> = {
     "spend:manage",
     "settings:manage",
     "audit:view",
+    "lead:approve",
   ],
+  PRINCIPAL: ["lead:view_all", "lead:create", "lead:edit", "lead:assign", "lead:export", "reports:view", "audit:view", "lead:approve"],
   ADMIN: [
     "lead:view_all",
     "lead:create",

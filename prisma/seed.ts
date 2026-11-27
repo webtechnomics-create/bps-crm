@@ -17,13 +17,16 @@ async function main() {
   } else console.log(`Super Admin exists: ${email}`);
 
   if (process.env.SEED_DEMO !== "1") return;
+  if (!(await prisma.user.findUnique({ where: { email: "principal@bps.local" } })))
+    await prisma.user.create({ data: { name: "Principal", email: "principal@bps.local", role: "PRINCIPAL", autoAssign: false, passwordHash: await bcrypt.hash("Demo@1234", 10) } });
   if (await prisma.lead.count()) {
     console.log("Leads already exist, skipping demo data.");
     return;
   }
   const pw = await bcrypt.hash("Demo@1234", 10);
-  const mk = (name: string, email: string, role: "ADMIN" | "COUNSELOR" | "VIEWER") =>
+  const mk = (name: string, email: string, role: "ADMIN" | "COUNSELOR" | "VIEWER" | "PRINCIPAL") =>
     prisma.user.upsert({ where: { email }, update: {}, create: { name, email, role, passwordHash: pw, autoAssign: role === "COUNSELOR" } });
+  await mk("Principal", "principal@bps.local", "PRINCIPAL");
   await mk("Admission Head", "admin@bps.local", "ADMIN");
   await mk("Management (Viewer)", "viewer@bps.local", "VIEWER");
   const counselors = await Promise.all([
@@ -108,7 +111,7 @@ async function main() {
     await prisma.campaignSpend.create({ data: { month, platform: "FACEBOOK", campaignName: "", amount: 18000 } });
     await prisma.campaignSpend.create({ data: { month, platform: "GOOGLE_ADS", campaignName: "", amount: 9000 } });
   }
-  console.log("Demo data added. Demo logins (password Demo@1234): admin@bps.local, neha@bps.local, rakesh@bps.local, pooja@bps.local, viewer@bps.local");
+  console.log("Demo data added. Demo logins (password Demo@1234): principal@bps.local, admin@bps.local, neha@bps.local, rakesh@bps.local, pooja@bps.local, viewer@bps.local");
 }
 
 main().finally(() => prisma.$disconnect());

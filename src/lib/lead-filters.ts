@@ -1,4 +1,4 @@
-import type { LeadSource, LeadStatus, Prisma } from "@prisma/client";
+import type { LeadSource, LeadStatus, Prisma, Priority } from "@prisma/client";
 import { leadScope, type SessionUser } from "./auth";
 import { startOfTodayIST } from "./utils";
 
@@ -14,6 +14,8 @@ export type LeadParams = {
   due?: string;
   page?: string;
   sort?: string;
+  priority?: string;
+  approval?: string;
 };
 
 export function buildLeadWhere(u: SessionUser, p: LeadParams): Prisma.LeadWhereInput {
@@ -38,6 +40,8 @@ export function buildLeadWhere(u: SessionUser, p: LeadParams): Prisma.LeadWhereI
   if (p.assigned === "none") and.push({ assignedToId: null });
   else if (p.assigned) and.push({ assignedToId: p.assigned });
   if (p.cls) and.push({ classApplying: p.cls });
+  if (p.priority) and.push({ priority: p.priority as Priority });
+  if (p.approval === "pending") and.push({ status: "ADMISSION_CONFIRMED", approvalStatus: "PENDING" });
   if (p.session) and.push({ session: p.session });
   if (p.from) and.push({ createdAt: { gte: new Date(p.from + "T00:00:00+05:30") } });
   if (p.to) and.push({ createdAt: { lte: new Date(p.to + "T23:59:59+05:30") } });

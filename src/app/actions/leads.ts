@@ -2,13 +2,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import type { CallOutcome, LeadSource, LeadStatus } from "@prisma/client";
+import type { CallOutcome, LeadSource, LeadStatus, Priority } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requirePermission, requireUser, type SessionUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { audit } from "@/lib/audit";
 import { changeLeadStatus, ingestLead } from "@/lib/leads";
-import { normalizePhone } from "@/lib/utils";
+import { normalizePhone, parseISTInput } from "@/lib/utils";
 import { SOURCES, STATUS_ORDER } from "@/lib/constants";
 
 type Result = { error?: string; ok?: string } | null;
@@ -92,7 +92,7 @@ export async function changeStatusAction(id: string, status: LeadStatus, lostRea
   await leadForUser(u, id);
   if (!STATUS_ORDER.includes(status)) return { error: "Invalid status" };
   if (status === "LOST" && !lostReason) return { error: "Please choose a reason for Lost." };
-  await changeLeadStatus(id, status, u.id, { lostReason });
+  await changeLeadStatus(id, status, u.id, { lostReason, role: u.role });
   await audit(u.id, "lead.status", "lead", id, { status, lostReason });
   revalidatePath(`/leads/${id}`);
   revalidatePath("/board");
@@ -119,14 +119,14 @@ export async function logCallAction(id: string, _: Result, fd: FormData): Promis
   // Close any due follow-ups for this lead, the call took care of them.
   await prisma.followUp.updateMany({ where: { leadId: id, done: false, dueAt: { lte: new Date(now.getTime() + 3600_000) } }, data: { done: true, doneAt: now } });
   if (followAt) {
-    await prisma.followUp.create({ data: { leadId: id, userId: lead.assignedToId ?? u.id, dueAt: new Date(followAt), note: note ? `After call: ${note}` : null } });
+    await prisma.followUp.create({ data: { leadId: id, userId: lead.assignedToId ?? u.id, dueAt: parseISTInput(followAt), note: note ? `After call: ${note}` : null } });
   }
   await recalcNextFollowUp(id);
   let target = newStatus;
   if (!target && outcome === "CONNECTED" && lead.status === "NEW") target = "CONTACTED";
   if (target && target !== lead.status) {
     if (target === "LOST" && !lostReason) return { error: "Please choose a reason for Lost." };
-    await changeLeadStatus(id, target, u.id, { lostReason });
+    await changeLeadStatus(id, target, u.id, { lostReason, role: u.role });
   }
   revalidatePath(`/leads/${id}`);
   return { ok: "Call logged" };
@@ -148,7 +148,7 @@ export async function scheduleFollowUpAction(id: string, _: Result, fd: FormData
   const at = s(fd.get("dueAt"));
   if (!at) return { error: "Pick a date and time." };
   const note = s(fd.get("note"));
-  await prisma.followUp.create({ data: { leadId: id, userId: lead.assignedToId ?? u.id, dueAt: new Date(at), note } });
+  await prisma.followUp.create({ data: { leadId: id, userId: lead.assignedToId ?? u.id, dueAt: parseISTInput(at), note } });
   await prisma.activity.create({ data: { leadId: id, userId: u.id, type: "FOLLOW_UP", content: `Follow-up scheduled${note ? `: ${note}` : ""}` } });
   await recalcNextFollowUp(id);
   revalidatePath(`/leads/${id}`);
@@ -214,4 +214,50 @@ export async function purgeLeadAction(id: string) {
   await prisma.lead.delete({ where: { id } });
   await audit(u.id, "lead.purge", "lead", id, { parentName: lead.parentName, phone: lead.phone });
   revalidatePath("/trash");
+}
+
+export async function setPriorityAction(id: string, priority: Priority | null): Promise<Result> {
+  const u = await requirePermission("lead:edit");
+  await leadForUser(u, id);
+  await prisma.lead.update({ where: { id }, data: { priority } });
+  revalidatePath(`/leads/${id}`);
+  return { ok: "Priority saved" };
+}
+
+export async function scheduleVisitAction(id: string, _: Result, fd: FormData): Promise<Result> {
+  const u = await requirePermission("lead:edit");
+  const lead = await leadForUser(u, id);
+  const at = s(fd.get("visitAt"));
+  if (!at) return { error: "Pick the visit date and time." };
+  const when = parseISTInput(at);
+  const note = s(fd.get("note"));
+  await prisma.lead.update({
+    where: { id },
+    data: {
+      visitAt: when,
+      activities: {
+        create: {
+          type: "VISIT",
+          userId: u.id,
+          content: `Campus visit booked for ${when.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}${note ? ` · ${note}` : ""}`,
+        },
+      },
+    },
+  });
+  const order = ["NEW", "CONTACTED", "INTERESTED"];
+  if (order.includes(lead.status)) await changeLeadStatus(id, "VISIT_SCHEDULED", u.id, { role: u.role });
+  revalidatePath(`/leads/${id}`);
+  revalidatePath("/visits");
+  return { ok: "Visit booked" };
+}
+
+export async function markVisitDoneAction(id: string, came: boolean): Promise<Result> {
+  const u = await requirePermission("lead:edit");
+  const lead = await leadForUser(u, id);
+  await prisma.activity.create({ data: { leadId: id, userId: u.id, type: "VISIT", content: came ? "Family visited the campus" : "Family did not come for the visit" } });
+  if (came && ["NEW", "CONTACTED", "INTERESTED", "VISIT_SCHEDULED"].includes(lead.status)) await changeLeadStatus(id, "VISIT_DONE", u.id, { role: u.role });
+  if (!came) await prisma.lead.update({ where: { id }, data: { visitAt: null } });
+  revalidatePath("/visits");
+  revalidatePath(`/leads/${id}`);
+  return { ok: came ? "Marked as visited" : "Marked as not visited" };
 }

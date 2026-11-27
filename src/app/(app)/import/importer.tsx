@@ -17,8 +17,17 @@ const FIELDS: { key: string; label: string; guess: RegExp }[] = [
   { key: "transportNeeded", label: "Transport (yes/no)", guess: /transport|bus/i },
   { key: "source", label: "Source", guess: /source|platform/i },
   { key: "campaignName", label: "Campaign", guess: /campaign/i },
-  { key: "notes", label: "Notes / remarks", guess: /note|remark|comment|message/i },
-  { key: "createdAt", label: "Enquiry date", guess: /date|created|time/i },
+  { key: "status", label: "Status", guess: /status|stage/i },
+  { key: "remarks", label: "Remarks / call notes", guess: /remark|comment|feedback|discussion|call note/i },
+  { key: "notes", label: "Other notes", guess: /^notes?$|message/i },
+  { key: "calls", label: "No. of calls", guess: /no.? ?of calls|calls|attempt/i },
+  { key: "lastCall", label: "Last call date", guess: /last.?(call|contact)|called on/i },
+  { key: "nextFollowUp", label: "Next follow-up date", guess: /follow|next.?call|call.?back/i },
+  { key: "visitDate", label: "Campus visit date", guess: /visit/i },
+  { key: "assignedTo", label: "Assigned to (teacher name / email)", guess: /assign|counsel|teacher|owner|handled|staff/i },
+  { key: "priority", label: "Priority (hot / warm / cold)", guess: /priority|hot|temperature/i },
+  { key: "lostReason", label: "Lost reason", guess: /lost|reason/i },
+  { key: "createdAt", label: "Enquiry date", guess: /enquiry.?date|created|^date$|received/i },
 ];
 
 export function Importer() {
@@ -27,7 +36,7 @@ export function Importer() {
   const [map, setMap] = useState<Record<string, string>>({});
   const [source, setSource] = useState<LeadSource>("OTHER");
   const [autoAssign, setAutoAssign] = useState(true);
-  const [result, setResult] = useState<{ created?: number; duplicates?: number; errors?: string[]; error?: string } | null>(null);
+  const [result, setResult] = useState<{ created?: number; duplicates?: number; withStatus?: number; errors?: string[]; error?: string } | null>(null);
   const [pending, start] = useTransition();
 
   const onFile = (f: File) => {
@@ -61,7 +70,15 @@ export function Importer() {
           In Excel: File → Save As → “CSV UTF-8”. First row must be column headings.{" "}
           <a
             className="text-brand-700 underline"
-            href={"data:text/csv;charset=utf-8," + encodeURIComponent("Parent Name,Mobile,Child Name,Class,Area,Source,Notes\nRamesh Sharma,9876543210,Aarav,Class 3,Madanganj,Walk-in,Visited on Sunday\n")}
+            href={
+              "data:text/csv;charset=utf-8," +
+              encodeURIComponent(
+                "Enquiry Date,Parent Name,Mobile,Child Name,Class,Area,Source,Status,Remarks,No of Calls,Last Call Date,Next Follow-up,Assigned To,Priority\n" +
+                  "02/10/2026,Ramesh Sharma,9876543210,Aarav,Class 3,Madanganj,Walk-in,Visit done,Liked the campus; father will confirm after Diwali,3,20/10/2026,28/11/2026,Neha Sharma,Hot\n" +
+                  "05/10/2026,Sunita Jain,9812345678,Diya,UKG,Ajmer Road,Facebook,Not interested,Fees too high for them,2,12/10/2026,,Rakesh Jain,Cold\n" +
+                  "08/10/2026,Mahesh Gupta,9822334455,Kabir,Class 6,Roopangarh,Referral,Admission done,Fee paid on 15 Oct,4,15/10/2026,,Neha Sharma,\n",
+              )
+            }
             download="lead-import-sample.csv"
           >
             Download sample
@@ -98,7 +115,7 @@ export function Importer() {
             </div>
             <label className="flex items-center gap-2 pt-5 text-sm">
               <input type="checkbox" checked={autoAssign} onChange={(e) => setAutoAssign(e.target.checked)} />
-              Auto-assign imported leads to counselors (round robin)
+              Leads without a teacher name: share them out automatically (round robin)
             </label>
           </div>
         </div>
@@ -111,7 +128,7 @@ export function Importer() {
             <thead className="bg-slate-50">
               <tr>
                 {FIELDS.filter((f) => map[f.key]).map((f) => (
-                  <th key={f.key} className="th">
+                  <th key={f.key} className="th whitespace-nowrap">
                     {f.label.replace(" *", "")}
                   </th>
                 ))}
@@ -121,7 +138,7 @@ export function Importer() {
               {mapped.slice(0, 5).map((r, i) => (
                 <tr key={i}>
                   {FIELDS.filter((f) => map[f.key]).map((f) => (
-                    <td key={f.key} className="td">
+                    <td key={f.key} className="td max-w-[220px] truncate whitespace-nowrap" title={r[f.key]}>
                       {r[f.key]}
                     </td>
                   ))}
@@ -152,7 +169,7 @@ export function Importer() {
           ) : (
             <>
               <p className="font-medium text-emerald-700">
-                Done: {result.created} new leads created, {result.duplicates} duplicates skipped.
+                Done: {result.created} leads imported ({result.withStatus ?? 0} with their old status), {result.duplicates} duplicates skipped.
               </p>
               {!!result.errors?.length && (
                 <ul className="mt-2 list-inside list-disc text-sm text-rose-600">

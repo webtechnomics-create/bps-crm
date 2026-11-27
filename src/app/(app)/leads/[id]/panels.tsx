@@ -3,7 +3,7 @@ import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { LeadStatus } from "@prisma/client";
 import { CALL_OUTCOME_LABEL, LOST_REASONS, STATUS_LABEL, STATUS_ORDER } from "@/lib/constants";
-import { addNoteAction, assignLeadsAction, changeStatusAction, completeFollowUpAction, logCallAction, scheduleFollowUpAction } from "@/app/actions/leads";
+import { addNoteAction, assignLeadsAction, changeStatusAction, completeFollowUpAction, logCallAction, scheduleFollowUpAction, setPriorityAction, scheduleVisitAction } from "@/app/actions/leads";
 
 type Result = { error?: string; ok?: string } | null;
 
@@ -207,5 +207,53 @@ export function FollowUpDone({ id }: { id: string }) {
     >
       Done
     </button>
+  );
+}
+
+const PRI: { k: "HOT" | "WARM" | "COLD"; label: string; cls: string }[] = [
+  { k: "HOT", label: "🔥 Hot", cls: "bg-rose-50 text-rose-700 ring-rose-300" },
+  { k: "WARM", label: "Warm", cls: "bg-amber-50 text-amber-800 ring-amber-300" },
+  { k: "COLD", label: "Cold", cls: "bg-sky-50 text-sky-700 ring-sky-300" },
+];
+
+export function PriorityPanel({ leadId, value }: { leadId: string; value: "HOT" | "WARM" | "COLD" | null }) {
+  const [cur, setCur] = useState(value);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  return (
+    <div className="flex gap-1.5">
+      {PRI.map((p) => (
+        <button
+          key={p.k}
+          type="button"
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              const next = cur === p.k ? null : p.k;
+              setCur(next);
+              await setPriorityAction(leadId, next);
+              router.refresh();
+            })
+          }
+          className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold ring-1 ring-inset transition ${cur === p.k ? p.cls : "bg-white text-slate-500 ring-slate-200 hover:bg-slate-50"}`}
+        >
+          {p.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function VisitPanel({ leadId }: { leadId: string }) {
+  const [state, action, pending] = useActionState(scheduleVisitAction.bind(null, leadId), null);
+  return (
+    <form action={action} className="space-y-2">
+      <input type="datetime-local" name="visitAt" className="input" required aria-label="Visit date and time" />
+      <input name="note" className="input" placeholder="Note, e.g. coming with father" />
+      <button className="btn-secondary w-full" disabled={pending}>
+        Book campus visit
+      </button>
+      <Msg s={state} />
+    </form>
   );
 }

@@ -8,10 +8,10 @@ import { can } from "@/lib/permissions";
 import { audit } from "@/lib/audit";
 
 type Result = { error?: string; ok?: string } | null;
-const ROLES: Role[] = ["SUPER_ADMIN", "ADMIN", "COUNSELOR", "VIEWER"];
+const ROLES: Role[] = ["SUPER_ADMIN", "PRINCIPAL", "ADMIN", "COUNSELOR", "VIEWER"];
 
 function mayManage(me: SessionUser, role: Role) {
-  if (role === "SUPER_ADMIN" || role === "ADMIN") return can(me.role, "user:manage_admins");
+  if (role === "SUPER_ADMIN" || role === "ADMIN" || role === "PRINCIPAL") return can(me.role, "user:manage_admins");
   return can(me.role, "user:manage");
 }
 
@@ -27,7 +27,7 @@ export async function saveUserAction(_: Result, fd: FormData): Promise<Result> {
   if (!ROLES.includes(role)) return { error: "Invalid role" };
   if (name.length < 2) return { error: "Name is required" };
   if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "Valid email is required" };
-  if (!mayManage(me, role)) return { error: "Only a Super Admin can create or change Admin / Super Admin users." };
+  if (!mayManage(me, role)) return { error: "Only a Super Admin can create or change Principal, Admin or Super Admin users." };
 
   if (id) {
     const existing = await prisma.user.findUniqueOrThrow({ where: { id } });
