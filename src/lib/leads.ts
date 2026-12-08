@@ -5,6 +5,7 @@ import { can } from "./permissions";
 import { normalizePhone } from "./utils";
 import { currentSession, SOURCE_LABEL, STATUS_LABEL } from "./constants";
 import { sendMetaConversion } from "./meta";
+import { resolveLocation } from "./geo";
 
 export type LeadInput = {
   parentName: string;
@@ -15,6 +16,8 @@ export type LeadInput = {
   classApplying?: string | null;
   currentSchool?: string | null;
   area?: string | null;
+  city?: string | null;
+  state?: string | null;
   transportNeeded?: boolean | null;
   siblingInSchool?: boolean;
   session?: string | null;
@@ -106,6 +109,7 @@ export async function ingestLead(input: LeadInput, opts: { autoAssign?: boolean 
   const lead = await prisma.lead.create({
     data: {
       ...input,
+      ...resolveLocation({ city: input.city, state: input.state, area: input.area }),
       phone,
       altPhone: input.altPhone ? normalizePhone(input.altPhone) : null,
       email: input.email?.trim().toLowerCase() || null,

@@ -2,7 +2,7 @@
 import { useActionState } from "react";
 import { submitEnquiryAction } from "@/app/actions/enquiry";
 
-export function EnquiryForm({ classes, src }: { classes: string[]; src: string }) {
+export function EnquiryForm({ classes, states, src }: { classes: string[]; states: string[]; src: string }) {
   const [state, action, pending] = useActionState(submitEnquiryAction, null);
   if (state?.ok)
     return (
@@ -40,7 +40,21 @@ export function EnquiryForm({ classes, src }: { classes: string[]; src: string }
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="label" htmlFor="area">Area / village</label>
+          <label className="label" htmlFor="city">City / town *</label>
+          <input id="city" name="city" className="input h-11" required placeholder="e.g. Kishangarh" />
+        </div>
+        <div>
+          <label className="label" htmlFor="state">State</label>
+          <select id="state" name="state" className="input h-11" defaultValue="Rajasthan">
+            {states.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label className="label" htmlFor="area">Area / colony / village</label>
           <input id="area" name="area" className="input h-11" />
         </div>
         <div>

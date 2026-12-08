@@ -13,7 +13,9 @@ const FIELDS: { key: string; label: string; guess: RegExp }[] = [
   { key: "childName", label: "Child name", guess: /child|student|ward/i },
   { key: "classApplying", label: "Class", guess: /class|grade|standard/i },
   { key: "currentSchool", label: "Current school", guess: /school/i },
-  { key: "area", label: "Area / city", guess: /area|city|village|address|location/i },
+  { key: "city", label: "City / town", guess: /city|town|district/i },
+  { key: "state", label: "State", guess: /^state$|state|province/i },
+  { key: "area", label: "Area / village", guess: /area|village|address|location|locality|colony/i },
   { key: "transportNeeded", label: "Transport (yes/no)", guess: /transport|bus/i },
   { key: "source", label: "Source", guess: /source|platform/i },
   { key: "campaignName", label: "Campaign", guess: /campaign/i },
@@ -73,10 +75,10 @@ export function Importer() {
             href={
               "data:text/csv;charset=utf-8," +
               encodeURIComponent(
-                "Enquiry Date,Parent Name,Mobile,Child Name,Class,Area,Source,Status,Remarks,No of Calls,Last Call Date,Next Follow-up,Assigned To,Priority\n" +
-                  "02/10/2026,Ramesh Sharma,9876543210,Aarav,Class 3,Madanganj,Walk-in,Visit done,Liked the campus; father will confirm after Diwali,3,20/10/2026,28/11/2026,Neha Sharma,Hot\n" +
-                  "05/10/2026,Sunita Jain,9812345678,Diya,UKG,Ajmer Road,Facebook,Not interested,Fees too high for them,2,12/10/2026,,Rakesh Jain,Cold\n" +
-                  "08/10/2026,Mahesh Gupta,9822334455,Kabir,Class 6,Roopangarh,Referral,Admission done,Fee paid on 15 Oct,4,15/10/2026,,Neha Sharma,\n",
+                "Enquiry Date,Parent Name,Mobile,Child Name,Class,City,State,Area,Source,Status,Remarks,No of Calls,Last Call Date,Next Follow-up,Assigned To,Priority\n" +
+                  "02/10/2026,Ramesh Sharma,9876543210,Aarav,Class 3,Kishangarh,Rajasthan,Madanganj,Walk-in,Visit done,Liked the campus; father will confirm after Diwali,3,20/10/2026,28/11/2026,Neha Sharma,Hot\n" +
+                  "05/10/2026,Sunita Jain,9812345678,Diya,UKG,Ajmer,Rajasthan,Vaishali Nagar,Facebook,Not interested,Fees too high for them,2,12/10/2026,,Rakesh Jain,Cold\n" +
+                  "08/10/2026,Mahesh Gupta,9822334455,Kabir,Class 6,Roopangarh,Rajasthan,,Referral,Admission done,Fee paid on 15 Oct,4,15/10/2026,,Neha Sharma,\n",
               )
             }
             download="lead-import-sample.csv"

@@ -38,6 +38,7 @@ async function main() {
   const first = ["Ramesh", "Suresh", "Mahesh", "Anil", "Sunita", "Kavita", "Vikram", "Deepak", "Manoj", "Priya", "Rajendra", "Sanjay", "Meena", "Arvind", "Lokesh", "Geeta", "Naresh", "Pankaj", "Rekha", "Ashok"];
   const last = ["Sharma", "Jain", "Agarwal", "Choudhary", "Gupta", "Rathore", "Meena", "Khandelwal", "Sen", "Saini", "Kumawat", "Jat", "Soni", "Mathur"];
   const kids = ["Aarav", "Vivaan", "Anaya", "Diya", "Kabir", "Ishaan", "Myra", "Aditi", "Reyansh", "Saanvi", "Arjun", "Kiara", "Shaurya", "Navya"];
+  const places: [string, string][] = [["Kishangarh", "Rajasthan"], ["Kishangarh", "Rajasthan"], ["Kishangarh", "Rajasthan"], ["Ajmer", "Rajasthan"], ["Ajmer", "Rajasthan"], ["Roopangarh", "Rajasthan"], ["Arain", "Rajasthan"], ["Jaipur", "Rajasthan"], ["Beawar", "Rajasthan"], ["Nasirabad", "Rajasthan"], ["Makrana", "Rajasthan"], ["Indore", "Madhya Pradesh"], ["Ahmedabad", "Gujarat"], ["Delhi", "Delhi"]];
   const areas = ["Madanganj", "Kishangarh City", "Ajmer Road", "Roopangarh", "Arain", "Harmara", "Ajmer", "Bandar Sindri", "Gegal", "Silora", "Tilonia"];
   const classes = ["Nursery", "LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 5", "Class 6", "Class 9", "Class 11 - Science", "Class 11 - Commerce"];
   const sources: LeadSource[] = ["FACEBOOK", "FACEBOOK", "INSTAGRAM", "INSTAGRAM", "GOOGLE_ADS", "WEBSITE", "WEBSITE", "WALK_IN", "PHONE", "REFERRAL"];
@@ -69,6 +70,10 @@ async function main() {
         childName: pick(kids),
         classApplying: pick(classes),
         area: pick(areas),
+        ...(() => {
+          const [city, state] = pick(places);
+          return { city, state };
+        })(),
         transportNeeded: Math.random() < 0.6,
         session: "2027-28",
         source,

@@ -89,6 +89,8 @@ export async function importLeadsAction(rows: ImportRow[], defaultSource: LeadSo
           classApplying: r.classApplying || null,
           currentSchool: r.currentSchool || null,
           area: r.area || null,
+          city: r.city || null,
+          state: r.state || null,
           transportNeeded: t ? /^(y|yes|true|1|haan)/.test(t) : null,
           notes: r.notes || null,
           campaignName: r.campaignName || null,

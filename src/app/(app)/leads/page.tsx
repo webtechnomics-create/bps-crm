@@ -14,7 +14,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const p = await searchParams;
   const where = buildLeadWhere(u, p);
   const page = Math.max(1, Number(p.page) || 1);
-  const [leads, total, users] = await Promise.all([
+  const [leads, total, users, states, cities] = await Promise.all([
     prisma.lead.findMany({
       where,
       orderBy: leadOrder(p.sort),
@@ -24,6 +24,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     }),
     prisma.lead.count({ where }),
     prisma.user.findMany({ where: { active: true, role: { in: ["COUNSELOR", "ADMIN", "SUPER_ADMIN"] } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.lead.groupBy({ by: ["state"], where: { deletedAt: null, state: { not: null } }, _count: true, orderBy: { _count: { state: "desc" } } }),
+    prisma.lead.groupBy({ by: ["city"], where: { deletedAt: null, city: { not: null } }, _count: true, orderBy: { _count: { city: "desc" } }, take: 60 }),
   ]);
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
   const qs = (extra: Record<string, string>) => {
@@ -47,7 +49,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         )}
       </PageHeader>
 
-      <form className="card mb-4 grid grid-cols-2 gap-2 p-3 sm:grid-cols-4 lg:grid-cols-9">
+      <form className="card mb-4 grid grid-cols-2 gap-2 p-3 sm:grid-cols-4 lg:grid-cols-6">
         <input name="q" defaultValue={p.q} placeholder="Search name / phone / area…" className="input col-span-2" />
         <select name="status" defaultValue={p.status ?? ""} className="input">
           <option value="">All statuses</option>
@@ -85,6 +87,24 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         ) : (
           <span />
         )}
+        <select name="state" defaultValue={p.state ?? ""} className="input">
+          <option value="">All states</option>
+          {states.map((s) => (
+            <option key={s.state} value={s.state!}>
+              {s.state} ({s._count})
+            </option>
+          ))}
+          <option value="none">State not known</option>
+        </select>
+        <select name="city" defaultValue={p.city ?? ""} className="input">
+          <option value="">All cities</option>
+          {cities.map((c) => (
+            <option key={c.city} value={c.city!}>
+              {c.city} ({c._count})
+            </option>
+          ))}
+          <option value="none">City not known</option>
+        </select>
         <select name="priority" defaultValue={p.priority ?? ""} className="input">
           <option value="">Any priority</option>
           <option value="HOT">🔥 Hot</option>
@@ -122,7 +142,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           childName: l.childName,
           phone: l.phone,
           classApplying: l.classApplying,
-          area: l.area,
+          area: [l.area, l.city].filter(Boolean).join(", ") || null,
           source: l.source,
           status: l.status,
           campaignName: l.campaignName,

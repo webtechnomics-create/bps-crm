@@ -104,7 +104,9 @@ model Lead {
   childName      String?
   classApplying  String?
   currentSchool  String?
-  area           String?
+  area           String?   // locality / village
+  city           String?
+  state          String?
   transportNeeded Boolean?
   siblingInSchool Boolean   @default(false)
   session        String?
@@ -167,6 +169,8 @@ model Lead {
   @@index([createdAt])
   @@index([deletedAt])
   @@index([visitAt])
+  @@index([state])
+  @@index([city])
   @@index([approvalStatus])
 }
 

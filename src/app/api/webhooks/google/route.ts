@@ -20,6 +20,8 @@ const COL: Record<string, string> = {
   PHONE_NUMBER: "phone_number",
   EMAIL: "email",
   CITY: "city",
+  REGION: "state",
+  STATE: "state",
   POSTAL_CODE: "postal_code",
 };
 

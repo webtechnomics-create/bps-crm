@@ -16,6 +16,9 @@ export type LeadParams = {
   sort?: string;
   priority?: string;
   approval?: string;
+  state?: string;
+  city?: string;
+  area?: string;
 };
 
 export function buildLeadWhere(u: SessionUser, p: LeadParams): Prisma.LeadWhereInput {
@@ -29,6 +32,7 @@ export function buildLeadWhere(u: SessionUser, p: LeadParams): Prisma.LeadWhereI
         { childName: { contains: q, mode: "insensitive" } },
         { email: { contains: q, mode: "insensitive" } },
         { area: { contains: q, mode: "insensitive" } },
+        { city: { contains: q, mode: "insensitive" } },
         { campaignName: { contains: q, mode: "insensitive" } },
         ...(digits.length >= 4 ? [{ phone: { contains: digits.slice(-10) } }, { altPhone: { contains: digits.slice(-10) } }] : []),
       ],
@@ -41,6 +45,11 @@ export function buildLeadWhere(u: SessionUser, p: LeadParams): Prisma.LeadWhereI
   else if (p.assigned) and.push({ assignedToId: p.assigned });
   if (p.cls) and.push({ classApplying: p.cls });
   if (p.priority) and.push({ priority: p.priority as Priority });
+  if (p.state === "none") and.push({ state: null });
+  else if (p.state) and.push({ state: { equals: p.state, mode: "insensitive" } });
+  if (p.city === "none") and.push({ city: null });
+  else if (p.city) and.push({ city: { equals: p.city, mode: "insensitive" } });
+  if (p.area) and.push({ area: { equals: p.area, mode: "insensitive" } });
   if (p.approval === "pending") and.push({ status: "ADMISSION_CONFIRMED", approvalStatus: "PENDING" });
   if (p.session) and.push({ session: p.session });
   if (p.from) and.push({ createdAt: { gte: new Date(p.from + "T00:00:00+05:30") } });

@@ -26,6 +26,8 @@ export async function submitEnquiryAction(_: unknown, fd: FormData): Promise<{ o
     childName: String(fd.get("childName") ?? "").trim() || null,
     classApplying: String(fd.get("classApplying") ?? "").trim() || null,
     area: String(fd.get("area") ?? "").trim() || null,
+    city: String(fd.get("city") ?? "").trim() || null,
+    state: String(fd.get("state") ?? "").trim() || null,
     transportNeeded: fd.get("transport") === "yes" ? true : fd.get("transport") === "no" ? false : null,
     notes: String(fd.get("message") ?? "").trim().slice(0, 1000) || null,
     source: /qr|gate|walk/i.test(src) ? "WALK_IN" : "WEBSITE",

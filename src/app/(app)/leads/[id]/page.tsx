@@ -70,7 +70,9 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
     ["Child", lead.childName],
     ["Class", lead.classApplying],
     ["Current school", lead.currentSchool],
-    ["Area", lead.area],
+    ["City", lead.city],
+    ["State", lead.state],
+    ["Area / village", lead.area],
     ["School bus", lead.transportNeeded == null ? null : lead.transportNeeded ? "Needed" : "Not needed"],
     ["Sibling in school", lead.siblingInSchool ? "Yes" : "No"],
     ["Session", lead.session],
@@ -108,7 +110,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{lead.parentName}</h1>
             <p className="text-sm text-slate-500">
-              {lead.childName ? `Parent of ${lead.childName}` : "Parent"} · {lead.classApplying ?? "Class not set"} · {lead.area ?? "Area not set"}
+              {lead.childName ? `Parent of ${lead.childName}` : "Parent"} · {lead.classApplying ?? "Class not set"} · {[lead.city, lead.state].filter(Boolean).join(", ") || lead.area || "Location not set"}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
               <StatusBadge status={lead.status} />

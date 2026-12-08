@@ -60,7 +60,9 @@ export function mapFormFields(fields: { name: string; value: string }[]) {
       else out.childName = value;
     } else if (k.includes("class") || k.includes("grade") || k.includes("admission_for")) out.classApplying = matchClass(value);
     else if (k.includes("school")) out.currentSchool = value;
-    else if (k.includes("city") || k.includes("area") || k.includes("location") || k.includes("village") || k.includes("address") || k.includes("locality"))
+    else if (k === "state" || k.includes("state_") || k.endsWith("_state") || k.includes("province") || k.includes("region")) out.state = value;
+    else if (k.includes("city") || k.includes("town") || k.includes("district")) out.city = value;
+    else if (k.includes("area") || k.includes("location") || k.includes("village") || k.includes("address") || k.includes("locality") || k.includes("colony"))
       out.area = value;
     else if (k.includes("transport") || k.includes("bus")) out.transportNeeded = /yes|haan|required|need/i.test(value);
     else out.extra.push(`${name.replace(/_/g, " ")}: ${value}`);

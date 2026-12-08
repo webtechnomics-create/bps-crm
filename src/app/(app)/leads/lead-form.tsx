@@ -2,6 +2,7 @@
 import { useActionState } from "react";
 import type { Lead } from "@prisma/client";
 import { CLASSES, SOURCES, SOURCE_LABEL, currentSession } from "@/lib/constants";
+import { INDIAN_STATES } from "@/lib/geo";
 
 type Result = { error?: string; ok?: string } | null;
 
@@ -38,9 +39,22 @@ export function LeadForm({
           <label className="label">Email</label>
           <input className="input" name="email" type="email" defaultValue={lead?.email ?? ""} />
         </div>
+        <div>
+          <label className="label">City / town</label>
+          <input className="input" name="city" defaultValue={lead?.city ?? ""} placeholder="e.g. Kishangarh" />
+        </div>
+        <div>
+          <label className="label">State</label>
+          <select className="input" name="state" defaultValue={lead?.state ?? "Rajasthan"}>
+            <option value="">— Not known —</option>
+            {INDIAN_STATES.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </div>
         <div className="sm:col-span-2">
-          <label className="label">Area / Village / City</label>
-          <input className="input" name="area" defaultValue={lead?.area ?? ""} placeholder="e.g. Madanganj, Kishangarh" />
+          <label className="label">Area / colony / village</label>
+          <input className="input" name="area" defaultValue={lead?.area ?? ""} placeholder="e.g. Madanganj" />
         </div>
       </fieldset>
 

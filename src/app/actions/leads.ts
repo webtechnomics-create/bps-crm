@@ -9,6 +9,7 @@ import { can } from "@/lib/permissions";
 import { audit } from "@/lib/audit";
 import { changeLeadStatus, ingestLead } from "@/lib/leads";
 import { normalizePhone, parseISTInput } from "@/lib/utils";
+import { resolveLocation } from "@/lib/geo";
 import { SOURCES, STATUS_ORDER } from "@/lib/constants";
 
 type Result = { error?: string; ok?: string } | null;
@@ -47,6 +48,8 @@ function readLeadForm(fd: FormData) {
     classApplying: s(fd.get("classApplying")),
     currentSchool: s(fd.get("currentSchool")),
     area: s(fd.get("area")),
+    city: s(fd.get("city")),
+    state: s(fd.get("state")),
     transportNeeded: triBool(fd.get("transportNeeded")),
     siblingInSchool: fd.get("siblingInSchool") === "on",
     session: s(fd.get("session")),
@@ -80,7 +83,7 @@ export async function updateLeadAction(id: string, _: Result, fd: FormData): Pro
   if (clash) return { error: "Another lead already has this mobile number." };
   await prisma.lead.update({
     where: { id },
-    data: { ...data, phone, altPhone: data.altPhone ? normalizePhone(data.altPhone) : null, email: data.email?.toLowerCase() ?? null },
+    data: { ...data, ...resolveLocation(data), phone, altPhone: data.altPhone ? normalizePhone(data.altPhone) : null, email: data.email?.toLowerCase() ?? null },
   });
   await audit(u.id, "lead.update", "lead", id);
   revalidatePath(`/leads/${id}`);

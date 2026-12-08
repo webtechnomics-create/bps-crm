@@ -23,6 +23,8 @@ export async function GET(req: NextRequest) {
       Class: l.classApplying ?? "",
       "Current School": l.currentSchool ?? "",
       Area: l.area ?? "",
+      City: l.city ?? "",
+      State: l.state ?? "",
       Transport: l.transportNeeded == null ? "" : l.transportNeeded ? "Yes" : "No",
       Session: l.session ?? "",
       Source: SOURCE_LABEL[l.source],

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getSetting } from "@/lib/settings";
 import { CLASSES, currentSession } from "@/lib/constants";
 import { EnquiryForm } from "./form";
+import { INDIAN_STATES } from "@/lib/geo";
 
 export const metadata: Metadata = { title: "Admission Enquiry" };
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export default async function EnquiryPage({ searchParams }: { searchParams: Prom
         <div className="rounded-2xl bg-white p-6 shadow-2xl">
           <h2 className="text-lg font-semibold">Admission enquiry</h2>
           <p className="mb-5 text-sm text-slate-500">Fill in your details and our admission team will call you.</p>
-          <EnquiryForm classes={CLASSES} src={sp.src ?? ""} />
+          <EnquiryForm classes={CLASSES} states={INDIAN_STATES} src={sp.src ?? ""} />
         </div>
         <p className="mt-4 text-center text-xs text-brand-100">Your details are used only to contact you about admission.</p>
       </div>
