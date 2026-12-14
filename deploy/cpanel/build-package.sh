@@ -13,7 +13,7 @@ cp -r public "$OUT/public"
 cp -r prisma/migrations "$OUT/migrations"
 cp deploy/cpanel/setup-db.js "$OUT/setup-db.js"
 # setup-db.js needs these at runtime (Next bundles them into its own chunks)
-node deploy/cpanel/copy-deps.js "$OUT" bcryptjs @prisma/client .prisma @prisma/adapter-pg pg
+node deploy/cpanel/copy-deps.js "$OUT" bcryptjs @prisma/client .prisma @prisma/adapter-pg pg @prisma/adapter-neon @neondatabase/serverless ws
 # Next's file tracing skips Prisma's query-compiler .wasm files: always ship the whole generated client
 rm -rf "$OUT/node_modules/.prisma/client" && mkdir -p "$OUT/node_modules/.prisma" && cp -r node_modules/.prisma/client "$OUT/node_modules/.prisma/client" && rm -f "$OUT"/node_modules/.prisma/client/libquery_engine-*
 cp deploy/cpanel/env.example "$OUT/.env.example"

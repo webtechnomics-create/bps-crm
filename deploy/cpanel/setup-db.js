@@ -28,7 +28,17 @@ let prisma;
 
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
-  prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+  const url = process.env.DATABASE_URL;
+  if (/\.neon\.tech/i.test(url)) {
+    // Neon over secure WebSockets (port 443): works where outgoing port 5432 is blocked
+    const { PrismaNeon } = require("@prisma/adapter-neon");
+    const { neonConfig } = require("@neondatabase/serverless");
+    neonConfig.webSocketConstructor = require("ws");
+    prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionString: url }) });
+    console.log("Connecting to Neon over HTTPS/WebSocket (port 443)...");
+  } else {
+    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  }
   // Track which migration folders have run, so later updates only apply new ones.
   await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "_crm_migrations" (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
   const done = new Set((await prisma.$queryRawUnsafe(`SELECT name FROM "_crm_migrations"`)).map((r) => r.name));
