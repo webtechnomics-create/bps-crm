@@ -1,7 +1,7 @@
 generator client {
-  provider      = "prisma-client-js"
-  // Engines for Ubuntu/Debian VPS and CloudLinux/CentOS cPanel hosts
-  binaryTargets = ["native", "debian-openssl-3.0.x", "debian-openssl-1.1.x", "rhel-openssl-1.0.x", "rhel-openssl-1.1.x", "rhel-openssl-3.0.x"]
+  provider   = "prisma-client-js"
+  // Rust-free Prisma: no native query engine, so it runs on any host (no OpenSSL / glibc version issues)
+  engineType = "client"
 }
 
 datasource db {

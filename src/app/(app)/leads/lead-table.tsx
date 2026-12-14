@@ -107,8 +107,8 @@ export function LeadTable({ leads, users, canAssign, canDelete }: { leads: Row[]
                 <div className="mt-0.5 text-xs text-slate-500">{[l.classApplying, l.childName, l.area].filter(Boolean).join(" · ") || "—"}</div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
                   <SourceBadge source={l.source} />
-                  <span className="text-slate-400">{timeAgo(l.createdAt)}</span>
-                  {l.nextFollowUpAt && <span className={overdue ? "font-medium text-rose-600" : "text-slate-500"}>⏰ {fmtDateTime(l.nextFollowUpAt)}</span>}
+                  <span suppressHydrationWarning className="text-slate-400">{timeAgo(l.createdAt)}</span>
+                  {l.nextFollowUpAt && <span suppressHydrationWarning className={overdue ? "font-medium text-rose-600" : "text-slate-500"}>⏰ {fmtDateTime(l.nextFollowUpAt)}</span>}
                 </div>
               </div>
               <a href={`tel:+91${l.phone}`} className="btn-secondary shrink-0 px-2.5 py-1.5 text-xs">
@@ -170,8 +170,8 @@ export function LeadTable({ leads, users, canAssign, canDelete }: { leads: Row[]
                     <StatusBadge status={l.status} />
                   </td>
                   <td className="td whitespace-nowrap">{l.assignedTo ?? <span className="text-amber-600">Unassigned</span>}</td>
-                  <td className={cn("td whitespace-nowrap", overdue && "font-medium text-rose-600")}>{l.nextFollowUpAt ? fmtDateTime(l.nextFollowUpAt) : "—"}</td>
-                  <td className="td whitespace-nowrap text-slate-500" title={fmtDateTime(l.createdAt)}>
+                  <td suppressHydrationWarning className={cn("td whitespace-nowrap", overdue && "font-medium text-rose-600")}>{l.nextFollowUpAt ? fmtDateTime(l.nextFollowUpAt) : "—"}</td>
+                  <td suppressHydrationWarning className="td whitespace-nowrap text-slate-500" title={fmtDateTime(l.createdAt)}>
                     {timeAgo(l.createdAt)}
                   </td>
                 </tr>

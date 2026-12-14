@@ -8,6 +8,7 @@
 const fs = require("fs");
 const path = require("path");
 const { PrismaClient } = require("@prisma/client");
+const { PrismaPg } = require("@prisma/adapter-pg");
 const bcrypt = require("bcryptjs");
 
 // Load .env next to this file if the host did not set the variables already.
@@ -19,10 +20,11 @@ if (fs.existsSync(envFile)) {
   }
 }
 
-const prisma = new PrismaClient();
+let prisma;
 
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
+  prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
   // Track which migration folders have run, so later updates only apply new ones.
   await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "_crm_migrations" (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
   const done = new Set((await prisma.$queryRawUnsafe(`SELECT name FROM "_crm_migrations"`)).map((r) => r.name));
@@ -75,4 +77,4 @@ main()
     console.error("Setup failed:", e.message);
     process.exitCode = 1;
   })
-  .finally(() => prisma.$disconnect());
+  .finally(() => prisma && prisma.$disconnect());

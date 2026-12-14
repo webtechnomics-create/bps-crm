@@ -13,7 +13,9 @@ cp -r public "$OUT/public"
 cp -r prisma/migrations "$OUT/migrations"
 cp deploy/cpanel/setup-db.js "$OUT/setup-db.js"
 # setup-db.js needs these at runtime (Next bundles them into its own chunks)
-for m in bcryptjs @prisma/client .prisma; do mkdir -p "$OUT/node_modules/$(dirname $m)"; [ -e "$OUT/node_modules/$m" ] || cp -r "node_modules/$m" "$OUT/node_modules/$m"; done
+node deploy/cpanel/copy-deps.js "$OUT" bcryptjs @prisma/client .prisma @prisma/adapter-pg pg
+# Next's file tracing skips Prisma's query-compiler .wasm files: always ship the whole generated client
+rm -rf "$OUT/node_modules/.prisma/client" && mkdir -p "$OUT/node_modules/.prisma" && cp -r node_modules/.prisma/client "$OUT/node_modules/.prisma/client" && rm -f "$OUT"/node_modules/.prisma/client/libquery_engine-*
 cp deploy/cpanel/env.example "$OUT/.env.example"
 cp deploy/cpanel/README-cPanel.txt "$OUT/README-cPanel.txt"
 rm -f "$OUT/.env"   # never ship local secrets
@@ -24,3 +26,6 @@ p.engines={node:">=18.18"};
 require("fs").writeFileSync(f,JSON.stringify(p,null,2)+"\n")' "$PWD/$OUT/package.json"
 (cd dist && zip -qr bps-crm-cpanel.zip bps-crm-cpanel)
 ls -lh dist/bps-crm-cpanel.zip
+# Same files without the top folder: extract it straight into an existing app folder to update it (keeps .env)
+(cd "$OUT" && rm -f ../bps-crm-update.zip && zip -qr ../bps-crm-update.zip . -x ".env")
+ls -lh dist/bps-crm-update.zip
