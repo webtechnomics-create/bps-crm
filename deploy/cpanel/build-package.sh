@@ -21,7 +21,7 @@ cp deploy/cpanel/README-cPanel.txt "$OUT/README-cPanel.txt"
 rm -f "$OUT/.env"   # never ship local secrets
 node -e '
 const f=process.argv[1],p=require(f);
-p.scripts={start:"node server.js","setup-db":"node setup-db.js"};
+p.scripts={start:"node --disable-wasm-trap-handler server.js","setup-db":"node --disable-wasm-trap-handler setup-db.js"};
 p.engines={node:">=18.18"};
 require("fs").writeFileSync(f,JSON.stringify(p,null,2)+"\n")' "$PWD/$OUT/package.json"
 (cd dist && zip -qr bps-crm-cpanel.zip bps-crm-cpanel)

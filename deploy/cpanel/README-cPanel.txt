@@ -9,6 +9,9 @@ BPS Admissions CRM - cPanel install (short version)
      Node.js version : 20 (or 22)       Application mode : Production
      Application root: bps-crm-cpanel   Application URL  : crm.yourschool.in
      Application startup file: server.js
+   Under "Environment variables" click ADD VARIABLE:
+     Name: NODE_OPTIONS    Value: --disable-wasm-trap-handler
+   (needed on shared hosting, which limits memory to 4 GB per process)
    Create. (Do NOT click "Run NPM Install" - everything is already included.)
 5. Same page > "Run JS script" > setup-db   (creates tables + your Super Admin)
    If that button is missing: cPanel > Terminal, then run the "source ..." command shown at the

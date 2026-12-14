@@ -5,6 +5,10 @@
  *  - SEED_DEMO=1 adds a few demo users (no demo leads)
  * Safe to run more than once.
  */
+// Shared hosts cap virtual memory at ~4 GB: keep WebAssembly reservations small (see README).
+try {
+  require("v8").setFlagsFromString("--wasm-max-mem-pages=16384");
+} catch {}
 const fs = require("fs");
 const path = require("path");
 const { PrismaClient } = require("@prisma/client");
