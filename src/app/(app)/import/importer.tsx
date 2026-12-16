@@ -18,7 +18,11 @@ const FIELDS: { key: string; label: string; guess: RegExp }[] = [
   { key: "area", label: "Area / village", guess: /area|village|address|location|locality|colony/i },
   { key: "transportNeeded", label: "Transport (yes/no)", guess: /transport|bus/i },
   { key: "source", label: "Source", guess: /source|platform/i },
-  { key: "campaignName", label: "Campaign", guess: /campaign/i },
+  { key: "campaignName", label: "Campaign", guess: /campaign.?name|^campaign$/i },
+  { key: "adsetName", label: "Ad set (Meta)", guess: /ad.?set.?name/i },
+  { key: "adName", label: "Ad name (Meta)", guess: /^ad.?name$/i },
+  { key: "formName", label: "Lead form (Meta)", guess: /form.?name/i },
+  { key: "externalId", label: "Meta lead ID", guess: /^id$|^lead.?id$/i },
   { key: "status", label: "Status", guess: /status|stage/i },
   { key: "remarks", label: "Remarks / call notes", guess: /remark|comment|feedback|discussion|call note/i },
   { key: "notes", label: "Other notes", guess: /^notes?$|message/i },
@@ -32,6 +36,53 @@ const FIELDS: { key: string; label: string; guess: RegExp }[] = [
   { key: "createdAt", label: "Enquiry date", guess: /enquiry.?date|created|^date$|received/i },
 ];
 
+// Meta lead exports put form questions in columns ending with "?". They must not be mistaken for
+// fields like "child" or "school"; only the class question is used, the rest go into the notes.
+const isQuestion = (h: string) => h.trim().endsWith("?");
+const humanize = (v: string) => v.replace(/_/g, " ").replace(/\?$/, "").replace(/\s+/g, " ").trim();
+
+function guessMap(h: string[]) {
+  const m: Record<string, string> = {};
+  for (const fl of FIELDS) {
+    const pool = fl.key === "classApplying" ? h : h.filter((x) => !isQuestion(x));
+    const hit = pool.find((x) => fl.guess.test(x) && !Object.values(m).includes(x));
+    if (hit) m[fl.key] = hit;
+  }
+  return m;
+}
+
+/** Finds the heading row (it is not always row 1 in Meta sheets) and turns every other row into an object. */
+function toRecords(raw: string[][]) {
+  // The heading row is the one whose "phone" heading comes earliest. (Some Meta sheets have a lead row
+  // with a copy of the headings pasted after it, so "has a phone heading" alone is not enough.)
+  const headingLike = /^[^\d@+:]*\b(phone|mobile|contact)[^\d@+:]*$/i;
+  let hi = -1,
+    best = Infinity;
+  raw.forEach((r, i) => {
+    const at = r.findIndex((c) => headingLike.test((c ?? "").trim()));
+    if (at >= 0 && at < best && r.some((c) => /name/i.test(c ?? ""))) {
+      best = at;
+      hi = i;
+    }
+  });
+  if (hi < 0) return { headers: [] as string[], rows: [] as Record<string, string>[] };
+  const seen: Record<string, number> = {};
+  const headers = raw[hi].map((c) => {
+    const k = (c ?? "").trim() || "column";
+    seen[k] = (seen[k] ?? 0) + 1;
+    return seen[k] > 1 ? `${k} (${seen[k]})` : k;
+  });
+  const rows = raw
+    .filter((r, i) => i !== hi && r.join("").trim() && r.join("|") !== raw[hi].join("|"))
+    .map((r) => {
+      // A data row with a copy of the headings pasted after it: ignore everything from the copy on.
+      const cut = r.findIndex((c, i) => i > 0 && c === raw[hi][0] && r[i + 1] === raw[hi][1]);
+      const cells = cut > 0 ? r.slice(0, cut) : r;
+      return Object.fromEntries(headers.map((h, i) => [h, (cells[i] ?? "").toString()]));
+    });
+  return { headers, rows };
+}
+
 export function Importer() {
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<Record<string, string>[]>([]);
@@ -43,24 +94,26 @@ export function Importer() {
 
   const onFile = (f: File) => {
     setResult(null);
-    Papa.parse<Record<string, string>>(f, {
-      header: true,
+    Papa.parse<string[]>(f, {
+      header: false,
       skipEmptyLines: true,
       complete: (res) => {
-        const h = res.meta.fields ?? [];
+        const { headers: h, rows: r } = toRecords(res.data);
         setHeaders(h);
-        setRows(res.data);
-        const m: Record<string, string> = {};
-        for (const fl of FIELDS) {
-          const hit = h.find((x) => fl.guess.test(x) && !Object.values(m).includes(x));
-          if (hit) m[fl.key] = hit;
-        }
-        setMap(m);
+        setRows(r);
+        setMap(guessMap(h));
       },
     });
   };
 
-  const mapped = rows.map((r) => Object.fromEntries(FIELDS.filter((f) => map[f.key]).map((f) => [f.key, (r[map[f.key]] ?? "").toString().trim()])));
+  const used = new Set(Object.values(map));
+  const questionCols = headers.filter((h) => isQuestion(h) && !used.has(h));
+  const mapped = rows.map((r) => {
+    const o: Record<string, string> = Object.fromEntries(FIELDS.filter((f) => map[f.key]).map((f) => [f.key, (r[map[f.key]] ?? "").toString().trim()]));
+    const extras = questionCols.map((q) => (r[q]?.trim() ? `${humanize(q)}: ${humanize(r[q])}` : "")).filter(Boolean);
+    if (extras.length) o.extras = extras.join("\n");
+    return o;
+  });
   const ready = map.parentName && map.phone && rows.length > 0;
 
   return (
@@ -69,7 +122,7 @@ export function Importer() {
         <label className="label">1. Choose CSV file</label>
         <input type="file" accept=".csv,text/csv" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} className="text-sm" />
         <p className="mt-2 text-xs text-slate-500">
-          In Excel: File → Save As → “CSV UTF-8”. First row must be column headings.{" "}
+          Excel: File → Save As → “CSV UTF-8”. Google Sheets / Meta lead sheet: File → Download → CSV (one tab at a time). Meta lead exports are understood as they are.{" "}
           <a
             className="text-brand-700 underline"
             href={

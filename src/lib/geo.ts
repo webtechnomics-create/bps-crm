@@ -92,16 +92,16 @@ const titleCase = (s: string) =>
 /** "RJ", "raj.", "rajasthan " → "Rajasthan". Unknown text is kept, tidied. */
 export function normalizeState(raw?: string | null): string | null {
   if (!raw) return null;
-  const k = raw.toLowerCase().replace(/\s+/g, " ").trim().replace(/\.$/, "");
+  const k = raw.toLowerCase().replace(/_/g, " ").replace(/\s+/g, " ").trim().replace(/\.$/, "");
   if (!k) return null;
   if (STATE_ALIASES[k]) return STATE_ALIASES[k];
   const exact = INDIAN_STATES.find((s) => s.toLowerCase() === k);
-  return exact ?? titleCase(raw);
+  return exact ?? titleCase(raw.replace(/_/g, " "));
 }
 
 export function normalizeCity(raw?: string | null): string | null {
   if (!raw) return null;
-  const s = raw.replace(/\s+/g, " ").trim().replace(/[,.]$/, "");
+  const s = raw.replace(/_/g, " ").replace(/\s+/g, " ").trim().replace(/[,.]$/, "");
   return s ? titleCase(s) : null;
 }
 
