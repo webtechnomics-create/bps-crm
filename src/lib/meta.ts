@@ -28,9 +28,30 @@ type MetaLead = {
   platform?: string;
 };
 
+/**
+ * The token in META_PAGE_ACCESS_TOKEN may be a Page token or a (system) user token. When META_PAGE_ID
+ * is set, trade it for that Page's own token, which is what lead retrieval needs. Cached for 6 hours.
+ */
+let pageTokenCache: { token: string; at: number } | null = null;
+export async function pageToken(): Promise<string> {
+  const t = process.env.META_PAGE_ACCESS_TOKEN;
+  if (!t) throw new Error("META_PAGE_ACCESS_TOKEN is not set");
+  const pageId = process.env.META_PAGE_ID;
+  if (!pageId) return t;
+  if (pageTokenCache && Date.now() - pageTokenCache.at < 6 * 3600_000) return pageTokenCache.token;
+  try {
+    const res = await fetch(`https://graph.facebook.com/${ver()}/${pageId}?fields=access_token&access_token=${encodeURIComponent(t)}`);
+    const json = await res.json();
+    if (res.ok && json.access_token) {
+      pageTokenCache = { token: json.access_token, at: Date.now() };
+      return json.access_token;
+    }
+  } catch {}
+  return t;
+}
+
 export async function fetchMetaLead(leadgenId: string): Promise<MetaLead> {
-  const token = process.env.META_PAGE_ACCESS_TOKEN;
-  if (!token) throw new Error("META_PAGE_ACCESS_TOKEN is not set");
+  const token = await pageToken();
   const url = `https://graph.facebook.com/${ver()}/${leadgenId}?fields=created_time,field_data,ad_id,ad_name,adset_name,campaign_name,form_id,platform&access_token=${encodeURIComponent(token)}`;
   const res = await fetch(url);
   const json = await res.json();
@@ -153,14 +174,31 @@ export async function sendMetaConversion(lead: Lead, stage: LeadStatus) {
   }
 }
 
-async function graph<T>(pathAndQuery: string): Promise<T> {
-  const token = process.env.META_PAGE_ACCESS_TOKEN;
-  if (!token) throw new Error("META_PAGE_ACCESS_TOKEN is not set");
+async function graph<T>(pathAndQuery: string, init?: RequestInit): Promise<T> {
+  const token = await pageToken();
   const url = pathAndQuery.startsWith("http") ? pathAndQuery : `https://graph.facebook.com/${ver()}/${pathAndQuery}${pathAndQuery.includes("?") ? "&" : "?"}access_token=${encodeURIComponent(token)}`;
-  const res = await fetch(url);
+  const res = await fetch(url, init);
   const json = await res.json();
   if (!res.ok) throw new Error(json.error?.message ?? `Meta API error ${res.status}`);
   return json as T;
+}
+
+/** Settings page check: can the CRM see the Page and its lead forms, and is the Page sending leads to the app? */
+export async function checkMetaConnection() {
+  const pageId = process.env.META_PAGE_ID;
+  if (!pageId) throw new Error("META_PAGE_ID is not set in .env");
+  const page = await graph<{ name: string; id: string }>(`${pageId}?fields=name`);
+  const forms = await graph<{ data: { id: string; name: string; status?: string }[] }>(`${pageId}/leadgen_forms?fields=id,name,status&limit=100`);
+  const subs = await graph<{ data: { id: string; name: string; subscribed_fields?: string[] }[] }>(`${pageId}/subscribed_apps`);
+  const appSubscribed = subs.data.some((a) => a.subscribed_fields?.includes("leadgen"));
+  return { pageName: page.name, forms: forms.data.length, activeForms: forms.data.filter((f) => !f.status || f.status === "ACTIVE").length, appSubscribed };
+}
+
+/** Tells Facebook to send this Page's new leads to the CRM app's webhook. */
+export async function subscribePageToLeads() {
+  const pageId = process.env.META_PAGE_ID;
+  if (!pageId) throw new Error("META_PAGE_ID is not set in .env");
+  return graph<{ success: boolean }>(`${pageId}/subscribed_apps?subscribed_fields=leadgen`, { method: "POST" });
 }
 
 /**

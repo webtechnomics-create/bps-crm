@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { saveGeneralAction, syncMetaNowAction } from "@/app/actions/settings";
+import { checkMetaAction, connectMetaPageAction, saveGeneralAction, syncMetaNowAction } from "@/app/actions/settings";
 
 type Tpl = { name: string; text: string };
 
@@ -78,6 +78,29 @@ export function MetaSyncNow() {
         {pending ? "Syncing…" : "Sync leads from Meta now"}
       </button>
       {msg && <span className={`text-sm ${msg.error ? "text-rose-600" : "text-emerald-600"}`}>{msg.error ?? msg.ok}</span>}
+    </div>
+  );
+}
+
+export function MetaConnectButtons() {
+  const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null);
+  const [pending, start] = useTransition();
+  const run = (fn: () => Promise<{ ok?: string; error?: string }>) =>
+    start(async () => {
+      setMsg(null);
+      setMsg(await fn());
+    });
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <button className="btn-secondary" disabled={pending} onClick={() => run(checkMetaAction)}>
+          {pending ? "Checking…" : "Check Facebook connection"}
+        </button>
+        <button className="btn-primary" disabled={pending} onClick={() => run(connectMetaPageAction)}>
+          Connect Facebook Page
+        </button>
+      </div>
+      {msg && <p className={`rounded-lg px-3 py-2 text-sm ${msg.error ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{msg.error ?? msg.ok}</p>}
     </div>
   );
 }

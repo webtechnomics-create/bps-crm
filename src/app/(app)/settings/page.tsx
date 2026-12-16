@@ -6,7 +6,7 @@ import { getSetting } from "@/lib/settings";
 import { PageHeader } from "@/components/ui";
 import { fmtDateTime } from "@/lib/utils";
 import { SettingsForm } from "./settings-form";
-import { GeneralForm, MetaSyncNow } from "./general-form";
+import { GeneralForm, MetaConnectButtons, MetaSyncNow } from "./general-form";
 
 function Status({ ok }: { ok: boolean }) {
   return ok ? <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-medium text-emerald-700">Configured</span> : <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-700">Not set</span>;
@@ -144,12 +144,18 @@ export default async function SettingsPage() {
             <b>leadgen</b> field.
           </li>
           <li>
-            Get a long-lived <b>Page access token</b> with <code>leads_retrieval</code>, <code>pages_manage_metadata</code>, <code>pages_show_list</code>, <code>pages_read_engagement</code> →{" "}
+            Get a <b>System User token</b> (never expires) or a Page access token with <code>leads_retrieval</code>, <code>pages_manage_metadata</code>, <code>pages_show_list</code>, <code>pages_read_engagement</code> →{" "}
             <code>META_PAGE_ACCESS_TOKEN</code>. App secret → <code>META_APP_SECRET</code>.
           </li>
-          <li>Subscribe the school Page to the app (Graph API: POST /PAGE_ID/subscribed_apps?subscribed_fields=leadgen).</li>
+          <li>Put the Page ID in <code>META_PAGE_ID</code>, restart the app, then press <b>Connect Facebook Page</b> below.</li>
           <li>Business Manager → Integrations → Leads Access → allow this app. Test with the Lead Ads Testing Tool.</li>
         </ol>
+        <div className="mt-3 rounded-xl border border-slate-200 p-3">
+          <p className="mb-2 text-sm text-slate-600">
+            After filling <code>META_PAGE_ID</code>, <code>META_PAGE_ACCESS_TOKEN</code>, <code>META_APP_SECRET</code> and <code>META_VERIFY_TOKEN</code> in .env and restarting:
+          </p>
+          <MetaConnectButtons />
+        </div>
         <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
           <div className="text-sm">
             <b>Conversions API for CRM</b> (send stages back to Meta): dataset <code>META_DATASET_ID</code> + <code>META_CAPI_ACCESS_TOKEN</code>
