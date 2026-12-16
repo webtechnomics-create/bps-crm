@@ -6,6 +6,11 @@ import { PrismaClient, type LeadSource, type LeadStatus, type CallOutcome } from
 import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 
+// Load .env when run locally (the engine-free client does not read it by itself)
+try {
+  process.loadEnvFile?.();
+} catch {}
+
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
 async function main() {

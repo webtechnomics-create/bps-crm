@@ -112,7 +112,7 @@ function matchPriority(raw?: string): Priority | null {
   return null;
 }
 
-export async function importLeadsAction(rows: ImportRow[], defaultSource: LeadSource, autoAssign: boolean) {
+export async function importLeadsAction(rows: ImportRow[], defaultSource: LeadSource, autoAssign: boolean, offset = 0) {
   const u = await requirePermission("lead:import");
   if (rows.length > 5000) return { error: "Max 5000 rows per import." };
   const users = await prisma.user.findMany({ where: { active: true }, select: { id: true, name: true, email: true } });
@@ -129,7 +129,7 @@ export async function importLeadsAction(rows: ImportRow[], defaultSource: LeadSo
     const r = rows[i];
     const phone = normalizePhone(r.phone);
     if (phone.length !== 10) {
-      errors.push(`Row ${i + 2}: invalid mobile "${r.phone ?? ""}"`);
+      errors.push(`Row ${offset + i + 2}: invalid mobile "${r.phone ?? ""}"`);
       continue;
     }
     const fromStatus = r.status && !/^(created|new lead|lead)$/i.test(r.status.trim()) ? matchStatus(r.status) : null;
@@ -197,7 +197,7 @@ export async function importLeadsAction(rows: ImportRow[], defaultSource: LeadSo
         await prisma.followUp.create({ data: { leadId: id, userId: fresh?.assignedToId ?? u.id, dueAt: nextFollowUp, note: r.remarks?.slice(0, 200) || "Imported follow-up" } });
       }
     } catch (e) {
-      errors.push(`Row ${i + 2}: ${String(e).slice(0, 120)}`);
+      errors.push(`Row ${offset + i + 2}: ${String(e).slice(0, 120)}`);
     }
   }
   await audit(u.id, "lead.import", "lead", null, { created, duplicates, withStatus, errors: errors.length });

@@ -91,6 +91,37 @@ export function Importer() {
   const [autoAssign, setAutoAssign] = useState(true);
   const [result, setResult] = useState<{ created?: number; duplicates?: number; withStatus?: number; errors?: string[]; error?: string } | null>(null);
   const [pending, start] = useTransition();
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+
+  /** Sends the rows in small batches so a big sheet never hits the server's request size or time limits. */
+  const runImport = async () => {
+    const BATCH = 25;
+    const total = { created: 0, duplicates: 0, withStatus: 0, errors: [] as string[] };
+    setProgress({ done: 0, total: mapped.length });
+    for (let i = 0; i < mapped.length; i += BATCH) {
+      const chunk = mapped.slice(i, i + BATCH);
+      let ok = false;
+      for (let attempt = 1; attempt <= 3 && !ok; attempt++) {
+        try {
+          const r = await importLeadsAction(chunk, source, autoAssign, i);
+          if ("error" in r && r.error) total.errors.push(r.error);
+          else {
+            total.created += r.created ?? 0;
+            total.duplicates += r.duplicates ?? 0;
+            total.withStatus += r.withStatus ?? 0;
+            total.errors.push(...(r.errors ?? []));
+          }
+          ok = true;
+        } catch {
+          if (attempt === 3) total.errors.push(`Rows ${i + 2}–${i + 1 + chunk.length}: could not reach the server. Run the import again; leads already imported are skipped.`);
+          else await new Promise((res) => setTimeout(res, 1500 * attempt));
+        }
+      }
+      setProgress({ done: Math.min(i + BATCH, mapped.length), total: mapped.length });
+    }
+    setResult({ ...total, errors: total.errors.slice(0, 50) });
+    setProgress(null);
+  };
 
   const onFile = (f: File) => {
     setResult(null);
@@ -207,12 +238,21 @@ export function Importer() {
               disabled={pending}
               onClick={() =>
                 start(async () => {
-                  setResult(await importLeadsAction(mapped, source, autoAssign));
+                  setResult(null);
+                  await runImport();
                 })
               }
             >
-              {pending ? `Importing ${rows.length} rows…` : `Import ${rows.length} leads`}
+              {pending ? `Importing ${progress?.done ?? 0} / ${rows.length}…` : `Import ${rows.length} leads`}
             </button>
+            {progress && (
+              <div className="mt-3 max-w-md">
+                <div className="h-2 rounded-full bg-slate-100">
+                  <div className="h-2 rounded-full bg-brand-600 transition-all" style={{ width: `${(progress.done / Math.max(1, progress.total)) * 100}%` }} />
+                </div>
+                <p className="mt-1 text-xs text-slate-500">Please keep this page open until it finishes.</p>
+              </div>
+            )}
           </div>
         </div>
       )}
